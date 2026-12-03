@@ -19,6 +19,8 @@
   body.fs iframe { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 30; }
   body.fs header, body.fs #log { display: none; }
   #log { padding: 6px 12px; font: 12px/1.6 ui-monospace, monospace; opacity: .8; white-space: pre-wrap; max-height: 130px; overflow: auto; }
+  /* 调试日志默认收起成一行状态条（最近一条可见），点击展开——不压游戏画面 */
+  #log.collapsed { max-height: 24px; overflow: hidden; opacity: .5; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -30,10 +32,11 @@
   <button type="button" id="fs">全屏</button>
 </header>
 <div id="frame-wrap"><iframe id="frame" title="Still in Business 面板" allow="clipboard-write"></iframe></div>
-<div id="log">等待面板握手…</div>
+<div id="log" class="collapsed" title="点击展开 / 收起调试日志">等待面板握手…</div>
 <script>
 (function () {
   'use strict';
+  document.getElementById('log').addEventListener('click', function () { this.classList.toggle('collapsed'); });
   var BUNDLE_URL = 'http://127.0.0.1:__BUNDLE_PORT__/bundle.html';
   var PROTOCOL_VERSION = '2026-01-26';
   var frame = document.getElementById('frame');

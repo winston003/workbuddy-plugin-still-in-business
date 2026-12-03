@@ -1,0 +1,25 @@
+# 共享内核自动同步：上游 dsh-plugin-still-in-business push 后（经 repository_dispatch
+# 通知，见上游 .github/workflows/notify-kernel-sync.yml）或手动触发时，把共享内核
+# 搬运进本仓并自动提交推送。规则见 scripts/sync-upstream.sh 头注释。
+name: Sync from upstream
+on:
+  repository_dispatch:
+    types: [kernel-sync]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: 拉取上游并同步共享内核
+        run: |
+          git clone --depth 1 https://github.com/winston003/dsh-plugin-still-in-business.git /tmp/upstream
+          bash scripts/sync-upstream.sh /tmp/upstream
+      - name: 同步后跑测试
+        run: node --test test/*.test.js
+      - name: 推送
+        run: git push
