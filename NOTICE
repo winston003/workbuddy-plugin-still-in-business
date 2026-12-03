@@ -1,0 +1,24 @@
+workbuddy-plugin-still-in-business
+Copyright (c) 2026 WarmByteStudio
+
+This package is a combined work with per-directory licensing:
+
+  mcp-app/, lib/, skills/, test/, .codebuddy-plugin/, .mcp.json
+      MIT — see LICENSE
+
+  browser/
+      GNU AGPL-3.0 — see browser/LICENSE
+      Derived from tobeficv/founders-way (© Felipe Callejas, AGPL-3.0)
+      via winston003/founders-way-zh; see PROVENANCE.md.
+      The corresponding source for the AGPL part is this repository.
+
+  browser/fw-three.min.js
+      MIT — three.js, Copyright 2010-2021 Three.js Authors
+
+The SPDX license expression for the package is (MIT AND AGPL-3.0-only).
+
+Trademark notice: `Founder's Way`, its logo, and the mentor character "Doc"
+are trademarks of Felipe Callejas, not covered by the AGPL. Per the upstream
+TRADEMARKS.md policy ("Forks must use a different name"), this plugin and its
+bundled front end are published as **Still in Business / 活过第一年**, unaffiliated
+with the upstream brand.

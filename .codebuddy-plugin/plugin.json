@@ -1,0 +1,22 @@
+{
+  "name": "still-in-business",
+  "version": "0.1.0",
+  "description": "《活过第一年（Still in Business）》——装上即玩的单机经营模拟：MCP 工具 open_game 在对话里打开 3D 游戏面板，get_status 向 agent 回报存档简报，存档落插件数据目录。",
+  "author": {
+    "name": "WarmByteStudio"
+  },
+  "repository": "https://github.com/winston003/dsh-plugin-still-in-business",
+  "license": "(MIT AND AGPL-3.0-only)",
+  "keywords": [
+    "workbuddy",
+    "mcp-app",
+    "game",
+    "business-simulation",
+    "still-in-business"
+  ],
+  "category": "mcp-app",
+  "suggestedPrompts": [
+    "打开活过第一年，我想玩一会儿",
+    "我玩到哪了？帮我看看这局经营得怎么样"
+  ]
+}

@@ -1,0 +1,201 @@
+<!doctype html>
+<!-- 开发用模拟宿主页：把内联包装进异源 iframe，实现 MCP Apps 的宿主侧协议。
+     真宿主（WorkBuddy 等）替换的就是这个角色；联调说明见 dev-server.mjs 头注释。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIB 模拟宿主 · Still in Business</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; font: 13px/1.5 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: light-dark(#f4f3ee, #1c1e26); color: light-dark(#243028, #dfe3ea); }
+  header { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid light-dark(#0002, #fff2); flex-wrap: wrap; }
+  header b { margin-right: auto; }
+  header span { opacity: .75; }
+  button { border: 1px solid light-dark(#0003, #fff3); border-radius: 8px; padding: 5px 10px; background: transparent; color: inherit; cursor: pointer; }
+  button:hover { background: light-dark(#00000010, #ffffff14); }
+  #frame-wrap { position: relative; }
+  iframe { border: 0; width: 100%; display: block; background: #f4f3ee; }
+  body.fs iframe { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 30; }
+  body.fs header, body.fs #log { display: none; }
+  #log { padding: 6px 12px; font: 12px/1.6 ui-monospace, monospace; opacity: .8; white-space: pre-wrap; max-height: 130px; overflow: auto; }
+</style>
+</head>
+<body>
+<header>
+  <b>《活过第一年》模拟宿主</b>
+  <span id="rev">rev –</span>
+  <span id="mode">inline</span>
+  <button type="button" id="reload">重载面板</button>
+  <button type="button" id="fs">全屏</button>
+</header>
+<div id="frame-wrap"><iframe id="frame" title="Still in Business 面板" allow="clipboard-write"></iframe></div>
+<div id="log">等待面板握手…</div>
+<script>
+(function () {
+  'use strict';
+  var BUNDLE_URL = 'http://127.0.0.1:__BUNDLE_PORT__/bundle.html';
+  var PROTOCOL_VERSION = '2026-01-26';
+  var frame = document.getElementById('frame');
+  frame.src = BUNDLE_URL + '?t=' + Date.now();
+
+  var nextId = 1;
+  var pending = new Map();
+  var ready = false;
+  var allowSave = false;   // 对应 WorkBuddy 的「始终允许」：本会话内不再弹授权
+  var saveCalls = 0;
+  var blobUrls = new Map();
+  var nativeCreateObjectURL = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = function (object) { var url = nativeCreateObjectURL(object); blobUrls.set(url, object); return url; };
+
+  var logBox = document.getElementById('log');
+  function log(line) {
+    logBox.textContent = ('[' + new Date().toLocaleTimeString() + '] ' + line + '\n' + logBox.textContent).split('\n').slice(0, 40).join('\n');
+  }
+
+  function displayMode() { return document.body.classList.contains('fs') ? 'fullscreen' : 'inline'; }
+  function hostContext() {
+    return {
+      theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+      displayMode: displayMode(),
+      availableDisplayModes: ['inline', 'fullscreen'],
+      containerDimensions: displayMode() === 'inline' ? {maxHeight: 800} : {width: innerWidth, height: innerHeight},
+      locale: navigator.language,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      platform: 'web',
+      deviceCapabilities: {touch: 'ontouchstart' in window, hover: matchMedia('(hover: hover)').matches},
+      safeAreaInsets: {top: 0, right: 0, bottom: 0, left: 0},
+    };
+  }
+
+  function send(value) { frame.contentWindow.postMessage(value, '*'); }
+  function reply(id, result) { send({jsonrpc: '2.0', id: id, result: result}); }
+  function replyError(id, code, message) { send({jsonrpc: '2.0', id: id, error: {code: code, message: message}}); }
+  function notify(method, params) { send({jsonrpc: '2.0', method: method, params: params}); }
+
+  function api(path, body) {
+    return fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : undefined)
+      .then(function (response) { return response.json(); });
+  }
+
+  // —— 宿主侧工具处理（tools/call 在真宿主里默认要授权；这里用 confirm 模拟同一个决策）——
+  function mayCall(toolName) {
+    if (allowSave) return true;
+    var ok = confirm('面板请求调用 ' + toolName + '（第 ' + (saveCalls + 1) + ' 次）。\n允许本次并今后都放行？\n' +
+      '确定 = 始终允许；取消 = 拒绝（面板会显示“存档未写入”）。');
+    if (ok) { allowSave = true; log('已选择「始终允许」保存'); }
+    return ok;
+  }
+
+  var handlers = {
+    'ui/initialize': function (params) {
+      ready = true;
+      log('ui/initialize：app=' + params.appInfo.name + '@' + params.appInfo.version +
+        ' proto=' + params.protocolVersion + ' 模式=' + (params.appCapabilities.availableDisplayModes || []).join('/'));
+      return Promise.resolve({
+        protocolVersion: PROTOCOL_VERSION,
+        hostCapabilities: {openLinks: {}, serverTools: {}, serverResources: {}, logging: {}},
+        hostInfo: {name: 'sib-dev-host', version: '0.1.0'},
+        hostContext: hostContext(),
+      });
+    },
+    'ping': function () { return {}; },
+    'resources/read': function (params) {
+      return api('/api/load').then(function (doc) {
+        log('resources/read ' + params.uri + ' → rev ' + doc.rev);
+        return {contents: [{uri: params.uri, mimeType: 'application/json', text: JSON.stringify(doc)}]};
+      });
+    },
+    'tools/call': function (params) {
+      if (params.name !== 'save_local_storage') return Promise.reject(new Error('Unknown tool: ' + params.name));
+      if (!mayCall(params.name)) return Promise.resolve({isError: true, content: [{type: 'text', text: '用户拒绝本次保存'}], structuredContent: {ok: false, error: 'DENIED'}});
+      saveCalls++;
+      return api('/api/save', params.arguments).then(function (outcome) {
+        if (!outcome.ok) {
+          log('save 失败：' + (outcome.error || 'UNKNOWN') + '（rev ' + (outcome.rev ?? '?') + '）');
+          return {isError: true, content: [{type: 'text', text: outcome.message || outcome.error}], structuredContent: outcome};
+        }
+        log('save 写入：requestId=' + params.arguments.requestId + (outcome.duplicate ? '（幂等重发）' : '') + ' → rev ' + outcome.rev);
+        refreshRev();
+        return {content: [{type: 'text', text: '已写入存档（版本 ' + outcome.rev + '）。'}], structuredContent: outcome};
+      });
+    },
+    'ui/open-link': function (params) {
+      if (!/^https?:/.test(params.url)) return Promise.reject(new Error('Invalid URL'));
+      window.open(params.url, '_blank', 'noopener');
+      return {};
+    },
+    'ui/message': function (params) { log('ui/message：' + JSON.stringify(params.content).slice(0, 120)); return {}; },
+    'ui/update-model-context': function () { log('ui/update-model-context'); return {}; },
+    'ui/download-file': function (params) {
+      var item = params.contents && params.contents[0];
+      var resource = item && item.resource;
+      if (!resource) return Promise.reject(new Error('unsupported download contents'));
+      var anchor = document.createElement('a');
+      if (resource.text != null) anchor.href = URL.createObjectURL(new Blob([resource.text], {type: resource.mimeType || 'text/plain'}));
+      else {
+        var bytes = atob(resource.blob), array = new Uint8Array(bytes.length);
+        for (var index = 0; index < bytes.length; index++) array[index] = bytes.charCodeAt(index);
+        anchor.href = URL.createObjectURL(new Blob([array], {type: resource.mimeType || 'application/octet-stream'}));
+      }
+      anchor.download = decodeURIComponent((resource.uri || 'download.bin').split('/').pop());
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      log('代下载：' + anchor.download);
+      return {};
+    },
+    'ui/request-display-mode': function (params) {
+      var mode = params.mode === 'fullscreen' || params.mode === 'pip' ? params.mode : 'inline';
+      if (mode === 'pip') return Promise.resolve({mode: displayMode()});   // 本宿主不提供 pip
+      document.body.classList.toggle('fs', mode === 'fullscreen');
+      notify('ui/notifications/host-context-changed', hostContext());
+      log('displayMode → ' + mode);
+      return Promise.resolve({mode: mode});
+    },
+  };
+
+  window.addEventListener('message', function (event) {
+    if (event.source !== frame.contentWindow) return;
+    var data = event.data;
+    if (!data || typeof data !== 'object' || data.jsonrpc !== '2.0') return;
+    if (data.id !== undefined && data.id !== null && !data.method) {
+      var entry = pending.get(data.id);
+      if (!entry) return;
+      pending.delete(data.id);
+      clearTimeout(entry.timer);
+      if (data.error) entry.reject(new Error(data.error.message || 'JSON-RPC error'));
+      else entry.resolve(data.result);
+      return;
+    }
+    if (typeof data.method !== 'string') return;
+    if (data.id !== undefined && data.id !== null) {
+      var handler = handlers[data.method];
+      if (!handler) return replyError(data.id, -32601, 'Method not found: ' + data.method);
+      Promise.resolve().then(function () { return handler(data.params || {}); }).then(
+        function (result) { reply(data.id, result); },
+        function (error) { replyError(data.id, -32000, error.message || 'handler failed'); });
+      return;
+    }
+    if (data.method === 'ui/notifications/size-changed' && displayMode() === 'inline') {
+      var height = Math.max(320, Math.min(800, Number(data.params && data.params.height) || 480));
+      frame.style.height = height + 'px';
+      return;
+    }
+    if (data.method === 'ui/notifications/host-context-changed') return;   // 方向反了，忽略
+    if (data.method) log('通知：' + data.method);
+  });
+
+  function refreshRev() { api('/api/load').then(function (doc) { document.getElementById('rev').textContent = 'rev ' + doc.rev; }); }
+  refreshRev();
+
+  document.getElementById('reload').addEventListener('click', function () { location.reload(); });
+  document.getElementById('fs').addEventListener('click', function () {
+    document.body.classList.toggle('fs');
+    notify('ui/notifications/host-context-changed', hostContext());
+    document.getElementById('mode').textContent = displayMode();
+  });
+  window.addEventListener('resize', function () { if (ready) notify('ui/notifications/host-context-changed', hostContext()); });
+  window.addEventListener('pagehide', function () { log('宿主页卸载'); });
+})();
+</script>
+</body>
+</html>

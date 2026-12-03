@@ -1,0 +1,30 @@
+{
+  "name": "workbuddy-plugin-still-in-business",
+  "version": "0.1.0",
+  "description": "《活过第一年（Still in Business）》的 WorkBuddy 插件：MCP Apps 形态的单机经营模拟——open_game 在对话里打开 3D 游戏面板，get_status 向 agent 回报存档简报，装上即玩、零配置零依赖零账号",
+  "license": "(MIT AND AGPL-3.0-only)",
+  "type": "module",
+  "author": "WarmByteStudio",
+  "keywords": [
+    "workbuddy",
+    "workbuddy-plugin",
+    "codebuddy",
+    "mcp",
+    "mcp-apps",
+    "still-in-business",
+    "business-simulation",
+    "game"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "node mcp-app/dev-server.mjs",
+    "validate": "node --test test/mcp-app.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/winston003/workbuddy-plugin-still-in-business.git"
+  }
+}

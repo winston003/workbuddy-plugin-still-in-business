@@ -1,0 +1,22 @@
+{
+  "name": "still-in-business-marketplace",
+  "description": "《活过第一年》插件市场（随仓库分发，可直接 /plugin marketplace add）",
+  "owner": {
+    "name": "WarmByteStudio"
+  },
+  "plugins": [
+    {
+      "name": "still-in-business",
+      "description": "装上即玩的单机经营模拟：open_game 在对话里打开游戏面板，get_status 回报存档简报。",
+      "source": "./",
+      "category": "mcp-app",
+      "version": "0.1.0",
+      "author": {
+        "name": "WarmByteStudio"
+      },
+      "repository": "https://github.com/winston003/workbuddy-plugin-still-in-business",
+      "license": "(MIT AND AGPL-3.0-only)",
+      "keywords": ["game", "mcp-app", "business-simulation"]
+    }
+  ]
+}

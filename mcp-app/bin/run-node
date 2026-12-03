@@ -1,0 +1,28 @@
+#!/bin/sh
+# 解析宿主指定的 Node 并执行（macOS / Linux）。
+#
+# 为什么不直接写 `node`：WorkBuddy 的 CLI 调用方鉴权会拒绝 NVM/Homebrew 的 Node，
+# 宿主管理的 Node 目录经 WORKBUDDY_EXTRA_PATHS（':' 分隔）导出——先信宿主的答案，
+# 回落 PATH，都没有就大声失败。与内置插件（weixinpay）的 bin/run-node 同一模式。
+set -e
+
+resolve_from_extra_paths() (
+  [ -n "${WORKBUDDY_EXTRA_PATHS:-}" ] || exit 1
+  IFS=:
+  for _d in $WORKBUDDY_EXTRA_PATHS; do
+    if [ -n "$_d" ] && [ -x "$_d/node" ]; then
+      printf '%s\n' "$_d/node"
+      exit 0
+    fi
+  done
+  exit 1
+)
+
+NODE_BIN=$(resolve_from_extra_paths || command -v node || true)
+
+if [ -z "$NODE_BIN" ]; then
+  echo "[still-in-business] FATAL: cannot locate node (checked WORKBUDDY_EXTRA_PATHS and PATH)" >&2
+  exit 127
+fi
+
+exec "$NODE_BIN" "$@"

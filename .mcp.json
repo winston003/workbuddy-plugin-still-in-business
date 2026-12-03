@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "still-in-business": {
+      "type": "stdio",
+      "command": "${CODEBUDDY_PLUGIN_ROOT}/mcp-app/bin/run-node",
+      "args": [
+        "${CODEBUDDY_PLUGIN_ROOT}/mcp-app/server.mjs"
+      ]
+    }
+  }
+}
